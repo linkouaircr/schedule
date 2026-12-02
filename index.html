@@ -215,6 +215,17 @@ mark{background:#fac77566;padding:0 1px;border-radius:2px}
 var PUB=null, ANN=[], NEXT=null, ME_NAME="";
 /* 登入的人是誰：由 app.js 依成員名單的姓名設定 ME_NAME；沒有的話用「我的班」手動選的名字 */
 function whoAmI(){ if(ME_NAME)return ME_NAME; try{ return localStorage.getItem("me")||""; }catch(e){ return ""; } }
+/* clerk 在科期間與狀態：已在科／幾號到科／已離科（以今天為準） */
+function clerkInfo(n){
+  var c=(PUB.clerks||[]).filter(function(x){return x.name===n;})[0];
+  if(!c)return {period:"",st:""};
+  var per=c.fromM+"/"+c.fromD+"–"+c.toM+"/"+c.toD;
+  function ord(M,D){ return (((M-PUB.m+18)%12)-6)*100+D; }
+  var now=new Date(), today=(now.getFullYear()===PUB.y&&now.getMonth()+1===PUB.m)?now.getDate():1;
+  var td=ord(PUB.m,today), a=ord(c.fromM,c.fromD), b=ord(c.toM,c.toD);
+  var st=td<a?(c.fromM+"/"+c.fromD+" 到科"):td>b?"已離科":"在科中";
+  return {period:per,st:st,type:c.trainType||c.specialty||""};
+}
 /* 依本月資料判斷身分：vs／fellow／resident／clerk */
 function roleOf(n){
   if(!n||!PUB)return "";
@@ -326,6 +337,10 @@ $("todayDuty").innerHTML=dutyOn(TODAY).map(function(t){return '<div class="tile"
         if(r.duty)h+='<span class="tag dept">值班</span>';
         h+='</div>';
       });
+      if((t.clerks||[]).length){
+        h+='<div class="wr"><span class="tag ext">Clerk</span><span>'+t.clerks.map(function(c){
+          return esc(c.name)+'<span class="rk">（'+esc(c.vs)+'）</span>';}).join("、")+'</span></div>';
+      }
       h+='</div>';
     });
     $("wardBox").innerHTML=h;
@@ -511,7 +526,11 @@ pickChips("vsChips",(PUB.vs||[]).map(function(v){return v.name;}),"data-vs",func
   var team=(PUB.teamVS||[]).filter(function(t){return t.vs.indexOf(n)>=0;}).map(function(t){return t.team;});
   var h='<div class="card">';
   if(team.length)h+='<div class="ev"><span class="tag dept">病房</span>'+esc(team.join("、"))+'</div>';
-  h+='<div class="ev"><span class="tag dept">Clerk</span>'+(ck.length?esc(ck.join("、")):'本月沒有')+'</div>';
+  if(ck.length){
+    h+='<div class="ev"><span class="tag dept">Clerk</span></div>'+ck.map(function(n){ var ci=clerkInfo(n);
+      return '<div class="ev" style="padding-left:12px">'+esc(n)+(ci.type?'<span class="rk"> '+esc(ci.type)+'</span>':'')+
+        '　<span class="tm">'+esc(ci.period)+'</span>'+(ci.st?'<span class="tag '+(ci.st==="在科中"?"dept":ci.st==="已離科"?"":"ext")+'">'+esc(ci.st)+'</span>':'')+'</div>'; }).join("");
+  } else h+='<div class="ev"><span class="tag dept">Clerk</span>本月沒有</div>';
   if(cl.length)h+='<div class="ev"><span class="tag dept">門診</span>'+esc(cl.join("、"))+'</div>';
   r.roles.forEach(function(x){ h+='<div class="ev"><span class="tag dept">本月</span>'+esc(x)+'</div>'; });
   h+='</div><div class="card">'+(r.items.length?r.items.map(function(it){return '<div class="ev"><span class="tm">'+md(it.d)+'（'+WD[wdOf(it.d)]+'）</span>'+esc(it.t)+'</div>';}).join(""):'<div class="empty">本月沒有排到</div>')+'</div>';
