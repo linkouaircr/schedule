@@ -98,6 +98,7 @@ mark{background:#fac77566;padding:0 1px;border-radius:2px}
 .lhol .lg{display:inline-block;margin-left:8px}
 .lhol td.lgrp{background:var(--surface-2);font-weight:700;font-size:12.5px;color:var(--ink-2);padding:5px 11px}
 .lcard{scroll-margin-top:70px}
+.grid2 .tile:last-child:nth-child(odd){grid-column:1/-1}
 .good{color:var(--acc)}.bad{color:var(--red)}
 .hint{font-size:12px;color:var(--mute)}
 </style>
@@ -226,7 +227,8 @@ function eventsOn(d){
 }
 function dutyOn(d){
   var h=d<=15?PUB.duty.a:PUB.duty.b;
-  var t=[["病房總醫師",h.ward||"—"],["會診 Fellow",h.consult||"—"],["會診主治",PUB.duty.consultVS||"—"],["排班 CR",h.sched||"—"],["會議 CR",h.meet||"—"]];
+  var wd=(PUB.ward||{})[d]||{};
+  var t=[["病房總醫師",h.ward||"—"],["會診 CR",h.consult||"—"],["會診住院醫師",wd.consultR||"—"],["會診主治",PUB.duty.consultVS||"—"],["排班 CR",h.sched||"—"],["會議 CR",h.meet||"—"]];
   var hol=PUB.rows.find(function(r){return r.day===d&&r.kind==="hol";});
   var ana=PUB.ana.find(function(a){return a.day===d;});
   t.push(hol?["假日查房",hol.who]:["ANA 判讀",ana?ana.who:"—"]);
@@ -367,6 +369,7 @@ function allNames(){
   PUB.leave.forEach(function(l){add(l.name);add(l.sub);});
   ["a","b"].forEach(function(k){add(PUB.duty[k].ward);add(PUB.duty[k].consult);add(PUB.duty[k].sched);add(PUB.duty[k].meet);}); add(PUB.duty.consultVS);
   PUB.clerks.forEach(function(c){add(c.name);});
+  Object.keys(PUB.ward||{}).forEach(function(d){ (PUB.ward[d].consultR||"").split(/\s+/).forEach(add); });
   return Object.keys(s).sort(function(a,b){return a.localeCompare(b,"zh-Hant");});
 }
 function mine(n){
@@ -386,10 +389,12 @@ function mine(n){
   PUB.stop.forEach(function(s){ if(s.name===n)push(s.day,"停診 "+s.site+" "+s.ampm+(s.subDr?"（代診："+s.subDr+"）":"")); if(s.subDr===n&&s.subDay)push(s.subDay,"代診 "+s.name); });
   PUB.cover.forEach(function(s){ if(s.subDr===n&&s.subDay)push(s.subDay,"代診 "+s.name+" "+(s.subSite||"")+" "+(s.subAmPm||"")+(s.note?"（"+s.note+"）":"")); });
   Object.keys(PUB.tcClerks||{}).forEach(function(d){ if((PUB.tcClerks[d]||[]).indexOf(n)>=0)push(+d,"教學門診跟診"); });
+  Object.keys(PUB.ward||{}).forEach(function(d){ var c=PUB.ward[d].consultR||"";
+    if(c&&c.split(/\s+/).indexOf(n)>=0)push(+d,"會診住院醫師"); });
   items.sort(function(a,b){return a.d-b.d;});
   var roles=[];
-  if(PUB.duty.a.ward===n)roles.push("上半月 病房總醫師"); if(PUB.duty.a.consult===n)roles.push("上半月 會診 Fellow");
-  if(PUB.duty.b.ward===n)roles.push("下半月 病房總醫師"); if(PUB.duty.b.consult===n)roles.push("下半月 會診 Fellow");
+  if(PUB.duty.a.ward===n)roles.push("上半月 病房總醫師"); if(PUB.duty.a.consult===n)roles.push("上半月 會診 CR");
+  if(PUB.duty.b.ward===n)roles.push("下半月 病房總醫師"); if(PUB.duty.b.consult===n)roles.push("下半月 會診 CR");
   if(PUB.duty.consultVS===n)roles.push("本月會診主治");
   [["a","上半月"],["b","下半月"]].forEach(function(k){ var h=PUB.duty[k[0]]||{};
     if(h.sched===n)roles.push(k[1]+" 排班 CR"); if(h.meet===n)roles.push(k[1]+" 會議 CR"); });
@@ -413,7 +418,7 @@ $("meSel").onchange=(drawMe); drawMe();
   var D=PUB.duty;
   $("dutyBox").innerHTML='<table><tr><th></th><th>1–15 日</th><th>16–'+PUB.nd+' 日</th></tr>'+
     '<tr><td>病房總醫師</td><td>'+esc(D.a.ward||"—")+'</td><td>'+esc(D.b.ward||"—")+'</td></tr>'+
-    '<tr><td>會診 Fellow</td><td>'+esc(D.a.consult||"—")+'</td><td>'+esc(D.b.consult||"—")+'</td></tr>'+
+    '<tr><td>會診 CR</td><td>'+esc(D.a.consult||"—")+'</td><td>'+esc(D.b.consult||"—")+'</td></tr>'+
     '<tr><td>排班 CR</td><td>'+esc(D.a.sched||"—")+'</td><td>'+esc(D.b.sched||"—")+'</td></tr>'+
     '<tr><td>會議 CR</td><td>'+esc(D.a.meet||"—")+'</td><td>'+esc(D.b.meet||"—")+'</td></tr>'+
     '<tr><td>會診主治</td><td colspan="2">'+esc(D.consultVS||"—")+'</td></tr></table>';
