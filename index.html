@@ -542,6 +542,9 @@ pickChips("vsChips",(PUB.vs||[]).map(function(v){return v.name;}),"data-vs",func
         '　<span class="tm">'+esc(ci.period)+'</span>'+(ci.st?'<span class="tag '+(ci.st==="在科中"?"dept":ci.st==="已離科"?"":"ext")+'">'+esc(ci.st)+'</span>':'')+'</div>'; }).join("");
   } else h+='<div class="ev"><span class="tag dept">Clerk</span>本月沒有</div>';
   if(cl.length)h+='<div class="ev"><span class="tag dept">門診</span>'+esc(cl.join("、"))+'</div>';
+  var cr=(PUB.chartYear||[]).filter(function(x){return x.who===n;}).map(function(x){
+    return (x.y-1911)+"/"+x.m+(x.day?"（"+x.m+"/"+x.day+"）":"（日期待確認）"); });
+  if(cr.length)h+='<div class="ev"><span class="tag dept">Chart Round</span>'+esc(cr.join("、"))+'</div>';
   r.roles.forEach(function(x){ h+='<div class="ev"><span class="tag dept">本月</span>'+esc(x)+'</div>'; });
   h+='</div><div class="card">'+(r.items.length?r.items.map(function(it){return '<div class="ev"><span class="tm">'+md(it.d)+'（'+WD[wdOf(it.d)]+'）</span>'+esc(it.t)+'</div>';}).join(""):'<div class="empty">本月沒有排到</div>')+'</div>';
   $("vsOut").innerHTML=h;
