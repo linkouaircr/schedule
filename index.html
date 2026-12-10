@@ -25,6 +25,9 @@ h2{font-size:13px;color:var(--mute);font-weight:500;margin:16px 2px 6px}
 .ann{border-left:3px solid var(--acc);border-radius:0 10px 10px 0}
 .ann.pin{border-left-color:var(--warn);background:var(--warn-bg)}
 .ann .t{font-weight:600}
+.ann .ab{white-space:pre-wrap;line-height:1.6}
+.ann.fold:not(.open) .ab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mute)}
+.ann .more{float:right;color:var(--acc);font-weight:600}
 .ann .meta{font-size:12px;color:var(--mute)}
 .day{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .day:first-child{border-top:0}
@@ -329,9 +332,24 @@ function dayHTML(d,evs,extra){
 }
 
 /* ---------- 首頁 ---------- */
+/* 公告預設收合：只顯示標題和內容第一行，點一下展開（搜尋結果一律展開）。展開狀態記在 ANN_OPEN，重畫不會跑掉 */
+var ANN_OPEN=window.ANN_OPEN||{}; window.ANN_OPEN=ANN_OPEN;
+function annToggle(id){
+  ANN_OPEN[id]=!ANN_OPEN[id];
+  document.querySelectorAll('.ann[data-id="'+id+'"]').forEach(function(el){
+    el.classList.toggle("open",!!ANN_OPEN[id]);
+    var b=el.querySelector(".more"); if(b)b.textContent=ANN_OPEN[id]?"收合 ▴":"展開 ▾";
+  });
+}
+window.annToggle=annToggle;
 function annHTML(a,q){
   var hl=function(s){s=esc(s);if(!q)return s;return s.split(esc(q)).join("<mark>"+esc(q)+"</mark>");};
-  return '<div class="card ann'+(a.pin?' pin':'')+'"><div class="t">'+(a.pin?'📌 ':'')+hl(a.title)+'</div><div>'+hl(a.body)+'</div><div class="meta">'+esc(a.date)+' · '+esc(a.by)+'</div></div>';
+  var body=String(a.body||""), long=body.indexOf("\n")>=0||body.length>40;
+  var open=!!q||!long||!!ANN_OPEN[a.id];
+  return '<div class="card ann'+(a.pin?' pin':'')+(long?' fold':'')+(open?' open':'')+'" data-id="'+esc(a.id||"")+'"'+
+    (long&&!q?' onclick="annToggle(this.getAttribute(\'data-id\'))" style="cursor:pointer"':'')+'>'+
+    '<div class="t">'+(a.pin?'📌 ':'')+hl(a.title)+'</div>'+(body?'<div class="ab">'+hl(body)+'</div>':'')+
+    '<div class="meta">'+esc(a.date)+' · '+esc(a.by)+(long&&!q?'<span class="more">'+(open?'收合 ▴':'展開 ▾')+'</span>':'')+'</div></div>';
 }
 $("annTop").innerHTML=ANN.filter(function(a){return a.pin;}).concat(ANN.filter(function(a){return !a.pin;}).slice(0,1)).map(function(a){return annHTML(a);}).join("");
 $("annAll").innerHTML=ANN.map(function(a){return annHTML(a);}).join("");
