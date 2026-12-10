@@ -25,6 +25,7 @@ h2{font-size:13px;color:var(--mute);font-weight:500;margin:16px 2px 6px}
 .ann{border-left:3px solid var(--acc);border-radius:0 10px 10px 0}
 .ann.pin{border-left-color:var(--warn);background:var(--warn-bg)}
 .ann .t{font-weight:600}
+.us-chg td{background:var(--warn-bg)}
 .ann .ab{white-space:pre-wrap;line-height:1.6}
 .ann.fold:not(.open) .ab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mute)}
 .ann .more{float:right;color:var(--acc);font-weight:600}
@@ -166,6 +167,7 @@ mark{background:#fac77566;padding:0 1px;border-radius:2px}
     <h2>值班分工</h2><div class="card" id="dutyBox"></div>
     <h2>PM off／Day off（括號內為 cover）</h2><div class="card" id="offBox"></div>
     <h2>請假與代理</h2><div class="card" id="leaveBox"></div>
+    <h2 id="usHead">超音波門診（今天起）</h2><div id="usBox"></div>
     <h2>停診與代診</h2><div class="card" id="stopBox"></div>
     <h2>Clerk</h2><div class="card" id="clerkBox"></div>
     <h2>門診表</h2><div class="card" id="clinicBox"></div>
@@ -427,7 +429,47 @@ $("todayDuty").innerHTML=dutyOn(TODAY).map(function(t){return '<div class="tile"
     if(ot.length) ch+='<div class="card">'+ot.map(function(s){
       return '<div class="cl-row"><span class="s">'+s.site+' '+s.ap+'</span><span>'+s.list.map(nmHTML).join("")+'</span></div>';}).join("")+'</div>';
   }
+  ch+='<p style="margin:6px 2px 0;text-align:right"><a href="#" id="usMore">之後的超音波門診 ›</a></p>';
   $("todayClinic").innerHTML=ch;
+  $("usMore").onclick=function(e){ e.preventDefault(); var b=document.querySelector('nav button[data-s="off"]'); if(b)b.click(); setTimeout(function(){ window.scrollTo(0,$("usHead").getBoundingClientRect().top+window.scrollY-80); },50); };
+
+  /* 超音波門診（今天起，含下個月已發布的）：停診、代診、整診停診的日子標黃，最上面先列異動，方便提前因應 */
+  (function(){
+    var rows=[], chg=[];
+    function usCell(s){
+      if(!s) return '<span class="who">—</span>';
+      if(s.closed) return '<span class="tag off">整診停診</span>'+(s.note?'<br><span class="who">'+esc(s.note)+'</span>':'');
+      return s.list.map(function(x){
+        var h=esc(x.name)+(x.role?'<span class="who">（'+esc(x.role)+'）</span>':'');
+        if(x.sub) h='<s>'+esc(x.name)+'</s> → '+esc(x.sub)+' 代';
+        else if(x.stop) h='<s>'+esc(x.name)+'</s> <span class="tag off">停診</span>';
+        return h+(x.note?'<br><span class="who">'+esc(x.note)+'</span>':'');
+      }).join("<br>");
+    }
+    function changed(s){ return s&&(s.closed||s.list.some(function(x){return x.stop||x.sub;})); }
+    function chgText(S,d,s){
+      if(s.closed) return S.m+"/"+d+" "+s.ap+" 整診停診"+(s.note?"（"+s.note+"）":"");
+      return s.list.filter(function(x){return x.stop||x.sub;}).map(function(x){
+        return S.m+"/"+d+" "+s.ap+" "+x.name+(x.sub?" → "+x.sub+" 代":" 停診"); }).join("、");
+    }
+    [[PUB,TODAY],[NEXT,1]].forEach(function(z){
+      var S=z[0]; if(!S||!S.clinicDays) return;
+      for(var d=z[1];d<=S.nd;d++){
+        var c=S.clinicDays[d]; if(!c) continue;
+        var w=WD[new Date(S.y,S.m-1,d).getDay()];
+        if(c.holiday){ continue; }
+        var us=(c.slots||[]).filter(function(s){return s.site==="超音波";});
+        if(!us.length) continue;
+        var am=us.filter(function(s){return s.ap==="AM";})[0], pm=us.filter(function(s){return s.ap==="PM";})[0];
+        var isChg=changed(am)||changed(pm);
+        [am,pm].forEach(function(s){ if(changed(s)) chg.push(chgText(S,d,s)); });
+        rows.push('<tr'+(isChg?' class="us-chg"':'')+'><td>'+S.m+'/'+d+'（'+w+'）</td><td>'+usCell(am)+'</td><td>'+usCell(pm)+'</td></tr>');
+      }
+    });
+    $("usBox").innerHTML=
+      '<div class="card"><b>異動</b><div style="margin-top:4px">'+(chg.length?chg.map(function(t){return '・'+esc(t);}).join("<br>"):'<span class="who">目前沒有停診或代診</span>')+'</div></div>'+
+      '<div class="card">'+(rows.length?'<table><tr><th>日期</th><th>AM</th><th>PM</th></tr>'+rows.join("")+'</table>':'<div class="empty">沒有資料</div>')+'</div>';
+  })();
 
   var h="",n=0;
   for(var d=TODAY+1;d<=PUB.nd&&n<6;d++){ var e=eventsOn(d); if(e.length){ h+=dayHTML(d,e); n++; } }
